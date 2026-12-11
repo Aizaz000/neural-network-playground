@@ -1,4 +1,4 @@
-# Neural Playground
+# Neural Network Playground
 
 Neural Playground is an interactive, browser-based simulator that allows you to build, train, and visualize a simple artificial intelligence model directly on your computer. An artificial neural network is a computing system inspired by the human brain that learns to recognize patterns by adjusting internal numerical connections through repeated practice. This project is contained entirely within a single web page file, which means it requires no complex software installations, build tools, or active internet connection once you have downloaded it.
 
