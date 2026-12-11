@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural Playground — Interactive Neural Network Simulator</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-subtle: #f1f3f6;
+      --border: #e2e6ec;
+      --border-strong: #cbd2dc;
+      --text: #18202c;
+      --text-muted: #647084;
+      --accent: #1a73e8;
+      --accent-hover: #155ec0;
+      --pos: #0877bd;
+      --neg: #f59322;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: 4px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--neg) 0%, var(--pos) 100%);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .playback-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.primary {
+      width: 40px;
+      height: 40px;
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+
+    .icon-btn.primary:hover {
+      background: #2b3648;
+      border-color: #2b3648;
+    }
+
+    .icon-btn.primary.running {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .epoch-block {
+      display: flex;
+      flex-direction: column;
+      min-width: 82px;
+      padding-left: 6px;
+    }
+
+    .epoch-value {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 650;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 18px;
+      flex: 1;
+    }
+
+    .control-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    select {
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 26px 5px 9px;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23647084' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      transition: border-color 0.15s;
+    }
+
+    select:hover, select:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    select:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Workspace Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 230px minmax(420px, 1fr) 310px;
+      gap: 18px;
+      padding: 18px 24px 24px;
+      flex: 1;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    /* Left Panel: Data */
+    .dataset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .dataset-card {
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      background: var(--surface);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dataset-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+
+    .dataset-card.active {
+      border-color: var(--text);
+      background: var(--surface-subtle);
+    }
+
+    .dataset-card canvas {
+      width: 56px;
+      height: 56px;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .dataset-card span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .slider-top strong {
+      color: var(--text);
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--text);
+      height: 4px;
+      cursor: pointer;
+    }
+
+    .btn-subtle {
+      width: 100%;
+      padding: 8px 10px;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-subtle:hover {
+      background: #e7ebf0;
+      border-color: var(--border-strong);
+    }
+
+    /* Center Panel: Network Architecture */
+    .network-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+    }
+
+    .arch-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stepper-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .stepper-label span {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .mini-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .mini-btn:hover:not(:disabled) {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .network-stage {
+      position: relative;
+      flex: 1;
+      min-height: 455px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      padding: 6px 8px;
+      user-select: none;
+    }
+
+    #links-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    .link-path {
+      fill: none;
+      stroke-linecap: round;
+      pointer-events: stroke;
+      cursor: pointer;
+      transition: opacity 0.12s;
+    }
+
+    .link-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 12;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+
+    .net-column {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 68px;
+    }
+
+    .col-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 12px;
+      min-height: 44px;
+      justify-content: center;
+    }
+
+    .col-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .col-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .nodes-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    /* Feature Node */
+    .feature-node {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      padding: 3px 6px 3px 4px;
+      border-radius: 7px;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .feature-node:hover {
+      background: var(--surface-subtle);
+    }
+
+    .feature-node.inactive {
+      opacity: 0.38;
+    }
+
+    .feature-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      width: 38px;
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    .node-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      overflow: hidden;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+    }
+
+    .feature-node.active .node-box {
+      border-color: var(--text);
+    }
+
+    .neuron-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .neuron-node:hover .node-box {
+      border-color: var(--accent);
+      transform: scale(1.07);
+      box-shadow: var(--shadow-md);
+    }
+
+    .node-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: auto;
+    }
+
+    .output-anchor {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 3px solid var(--surface);
+      box-shadow: 0 0 0 1.5px var(--text);
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 50;
+      pointer-events: none;
+      background: rgba(24, 32, 44, 0.92);
+      color: #fff;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      padding: 5px 9px;
+      border-radius: 6px;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transition: opacity 0.1s;
+      white-space: nowrap;
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    /* Right Panel: Output */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .metric-box {
+      background: var(--surface-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .loss-chart-wrap {
+      height: 62px;
+      background: var(--surface-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .loss-chart-wrap svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .heatmap-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      margin-bottom: 10px;
+    }
+
+    #output-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .preview-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(24, 32, 44, 0.85);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      pointer-events: none;
+      display: none;
+    }
+
+    .colorbar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .colorbar {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--neg) 0%, #f8fafc 50%, var(--pos) 100%);
+      border: 1px solid var(--border);
+    }
+
+    .toggles-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input {
+      accent-color: var(--text);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    .legend-hint {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .dataset-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .heatmap-container {
+        max-width: 340px;
+        margin-inline: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Controls -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">NN</div>
+      <div class="brand-title">Neural Playground</div>
+    </div>
+
+    <div class="playback-group">
+      <button id="btn-reset" class="icon-btn" title="Reset network weights & epoch">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+      <button id="btn-play" class="icon-btn primary" title="Play / Pause training">
+        <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6 4 20 12 6 20 6 4"/>
+        </svg>
+        <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+          <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+      <button id="btn-step" class="icon-btn" title="Step 1 epoch">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/>
+        </svg>
+      </button>
+      <div class="epoch-block">
+        <span class="control-label">Epoch</span>
+        <span id="epoch-display" class="epoch-value">000,000</span>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="control-field">
+        <label class="control-label" for="sel-max-epochs">Max Epochs</label>
+        <select id="sel-max-epochs">
+          <option value="0" selected>Unlimited</option>
+          <option value="100">100</option>
+          <option value="250">250</option>
+          <option value="500">500</option>
+          <option value="1000">1,000</option>
+          <option value="2000">2,000</option>
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label class="control-label" for="sel-lr">Learning Rate</label>
+        <select id="sel-lr">
+          <option value="0.0001">0.0001</option>
+          <option value="0.001">0.001</option>
+          <option value="0.003">0.003</option>
+          <option value="0.01">0.01</option>
+          <option value="0.03" selected>0.03</option>
+          <option value="0.1">0.1</option>
+          <option value="0.3">0.3</option>
+          <option value="1">1</option>
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label class="control-label" for="sel-activation">Activation</label>
+        <select id="sel-activation">
+          <option value="tanh" selected>Tanh</option>
+          <option value="relu">ReLU</option>
+          <option value="sigmoid">Sigmoid</option>
+          <option value="linear">Linear</option>
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label class="control-label" for="sel-reg">Regularization</label>
+        <select id="sel-reg">
+          <option value="none" selected>None</option>
+          <option value="L1">L1</option>
+          <option value="L2">L2</option>
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label class="control-label" for="sel-reg-rate">Reg. Rate</label>
+        <select id="sel-reg-rate">
+          <option value="0" selected>0</option>
+          <option value="0.001">0.001</option>
+          <option value="0.003">0.003</option>
+          <option value="0.01">0.01</option>
+          <option value="0.03">0.03</option>
+          <option value="0.1">0.1</option>
+          <option value="0.3">0.3</option>
+        </select>
+      </div>
+
+      <div class="control-field">
+        <label class="control-label" for="sel-problem">Problem Type</label>
+        <select id="sel-problem">
+          <option value="classification" selected>Classification</option>
+          <option value="regression">Regression</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+
+    <!-- Left: Data Controls -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Data</h2>
+      </div>
+
+      <div id="dataset-grid" class="dataset-grid"></div>
+
+      <div class="slider-group">
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Train / Test split</span>
+            <strong id="val-ratio">50%</strong>
+          </div>
+          <input id="sl-ratio" type="range" min="10" max="90" step="10" value="50" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Noise</span>
+            <strong id="val-noise">0</strong>
+          </div>
+          <input id="sl-noise" type="range" min="0" max="50" step="5" value="0" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-top">
+            <span>Batch size</span>
+            <strong id="val-batch">10</strong>
+          </div>
+          <input id="sl-batch" type="range" min="1" max="30" step="1" value="10" />
+        </div>
+      </div>
+
+      <button id="btn-regen" class="btn-subtle">Regenerate Data</button>
+    </section>
+
+    <!-- Center: Interactive Neural Network -->
+    <section class="panel network-panel">
+      <div class="arch-toolbar">
+        <div class="stepper-group">
+          <button id="btn-feat-minus" class="mini-btn" title="Decrease active input features">−</button>
+          <button id="btn-feat-plus" class="mini-btn" title="Increase active input features">+</button>
+          <div class="stepper-label"><span id="feat-count">2</span> Input Features</div>
+        </div>
+
+        <div class="stepper-group">
+          <button id="btn-layer-minus" class="mini-btn" title="Remove hidden layer">−</button>
+          <button id="btn-layer-plus" class="mini-btn" title="Add hidden layer">+</button>
+          <div class="stepper-label"><span id="layer-count">2</span> Hidden Layers</div>
+        </div>
+      </div>
+
+      <div id="network-stage" class="network-stage">
+        <svg id="links-svg"></svg>
+      </div>
+    </section>
+
+    <!-- Right: Output & Loss -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Output</h2>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric-box">
+          <div class="metric-label"><span class="dot" style="background:#18202c"></span>Test Loss</div>
+          <div id="test-loss" class="metric-val">0.000</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label"><span class="dot" style="background:#94a3b8"></span>Train Loss</div>
+          <div id="train-loss" class="metric-val">0.000</div>
+        </div>
+      </div>
+
+      <div class="loss-chart-wrap">
+        <svg id="loss-svg" viewBox="0 0 260 50" preserveAspectRatio="none">
+          <polyline id="line-train" fill="none" stroke="#94a3b8" stroke-width="1.6" points="" />
+          <polyline id="line-test" fill="none" stroke="#18202c" stroke-width="1.9" points="" />
+        </svg>
+      </div>
+
+      <div class="heatmap-container">
+        <canvas id="output-canvas" width="280" height="280"></canvas>
+        <div id="preview-badge" class="preview-badge"></div>
+      </div>
+
+      <div class="colorbar-wrap">
+        <span>−1</span>
+        <div class="colorbar"></div>
+        <span>+1</span>
+      </div>
+
+      <div class="toggles-row">
+        <label class="checkbox-label">
+          <input id="chk-test-data" type="checkbox" checked />
+          <span>Show test data</span>
+        </label>
+        <label class="checkbox-label" id="wrap-discretize">
+          <input id="chk-discretize" type="checkbox" />
+          <span>Discretize output</span>
+        </label>
+      </div>
+
+      <div class="legend-hint">
+        Hover any hidden neuron to preview its learned feature on the output plot. Click input features to toggle them on or off. Blue weights are positive; orange weights are negative.
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ============================================================
+         1. Configuration, Feature Definitions & Color Lookup Table
+      ============================================================ */
+      const DOMAIN = 6; // Coordinate space: [-6, 6] x [-6, 6]
+      const GRID_RES = 40; // Resolution for decision surface & neuron heatmaps
+
+      const FEATURES = [
+        { id: "x1",    label: "X₁",      fn: (x, y) => x / 3 },
+        { id: "x2",    label: "X₂",      fn: (x, y) => y / 3 },
+        { id: "x1sq",  label: "X₁²",     fn: (x, y) => (x * x) / 18 },
+        { id: "x2sq",  label: "X₂²",     fn: (x, y) => (y * y) / 18 },
+        { id: "x1x2",  label: "X₁X₂",    fn: (x, y) => (x * y) / 18 },
+        { id: "sinx1", label: "sin(X₁)", fn: (x, y) => Math.sin(x) },
+        { id: "sinx2", label: "sin(X₂)", fn: (x, y) => Math.sin(y) },
+      ];
+
+      // Precompute 256-step RGB LUT mapping [-1, +1] -> orange -> light gray -> blue
+      const COLOR_LUT = new Uint8ClampedArray(256 * 3);
+      for (let i = 0; i < 256; i++) {
+        const v = (i / 255) * 2 - 1; // [-1, 1]
+        let r, g, b;
+        if (v < 0) {
+          const t = -v;
+          r = 248 + (245 - 248) * t;
+          g = 250 + (147 - 250) * t;
+          b = 252 + (34  - 252) * t;
+        } else {
+          const t = v;
+          r = 248 + (8   - 248) * t;
+          g = 250 + (119 - 250) * t;
+          b = 252 + (189 - 252) * t;
+        }
+        COLOR_LUT[i * 3]     = Math.round(r);
+        COLOR_LUT[i * 3 + 1] = Math.round(g);
+        COLOR_LUT[i * 3 + 2] = Math.round(b);
+      }
+
+      function valueToRGB(v) {
+        const clamped = Math.max(-1, Math.min(1, v));
+        const idx = Math.round(((clamped + 1) * 0.5) * 255) * 3;
+        return [COLOR_LUT[idx], COLOR_LUT[idx + 1], COLOR_LUT[idx + 2]];
+      }
+
+      function valueToCSS(v) {
+        const [r, g, b] = valueToRGB(v);
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function clamp(x, lo, hi) {
+        return x < lo ? lo : (x > hi ? hi : x);
+      }
+
+      function randn() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      }
+
+      /* ============================================================
+         2. Datasets (Classification & Regression)
+      ============================================================ */
+      const DATASETS = {
+        classification: [
+          { id: "circle", name: "Circle", gen: genCircle },
+          { id: "xor",    name: "XOR",    gen: genXOR },
+          { id: "gauss",  name: "Gaussian", gen: genGaussian },
+          { id: "spiral", name: "Spiral", gen: genSpiral },
+        ],
+        regression: [
+          { id: "plane",  name: "Plane",  gen: genPlane },
+          { id: "multi",  name: "Multi-Gauss", gen: genMultiGauss },
+          { id: "wave",   name: "Wave",   gen: genWave },
+          { id: "ripple", name: "Ripple", gen: genRipple },
+        ],
+      };
+
+      function genCircle(n, noise) {
+        const pts = [];
+        const r = 5;
+        for (let i = 0; i < n / 2; i++) {
+          const rad = Math.random() * r * 0.5;
+          const ang = Math.random() * Math.PI * 2;
+          const x = rad * Math.cos(ang);
+          const y = rad * Math.sin(ang);
+          const nx = x + (Math.random() * 2 - 1) * noise * r;
+          const ny = y + (Math.random() * 2 - 1) * noise * r;
+          const label = Math.hypot(nx, ny) < r * 0.5 ? 1 : -1;
+          pts.push({ x, y, label });
+        }
+        for (let i = 0; i < n / 2; i++) {
+          const rad = r * (0.7 + Math.random() * 0.3);
+          const ang = Math.random() * Math.PI * 2;
+          const x = rad * Math.cos(ang);
+          const y = rad * Math.sin(ang);
+          const nx = x + (Math.random() * 2 - 1) * noise * r;
+          const ny = y + (Math.random() * 2 - 1) * noise * r;
+          const label = Math.hypot(nx, ny) < r * 0.5 ? 1 : -1;
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function genXOR(n, noise) {
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          let x = (Math.random() * 2 - 1) * 5;
+          let y = (Math.random() * 2 - 1) * 5;
+          const pad = 0.35;
+          x += x > 0 ? pad : -pad;
+          y += y > 0 ? pad : -pad;
+          const nx = x + (Math.random() * 2 - 1) * noise * 5;
+          const ny = y + (Math.random() * 2 - 1) * noise * 5;
+          const label = nx * ny >= 0 ? 1 : -1;
+          pts.push({ x: clamp(x, -5.8, 5.8), y: clamp(y, -5.8, 5.8), label });
+        }
+        return pts;
+      }
+
+      function genGaussian(n, noise) {
+        const pts = [];
+        const std = 0.8 + noise * 2.6;
+        for (let i = 0; i < n; i++) {
+          const label = i < n / 2 ? 1 : -1;
+          const cx = label > 0 ? 2 : -2;
+          const cy = label > 0 ? 2 : -2;
+          const x = clamp(cx + randn() * std, -5.8, 5.8);
+          const y = clamp(cy + randn() * std, -5.8, 5.8);
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function genSpiral(n, noise) {
+        const pts = [];
+        const half = Math.floor(n / 2);
+        function arm(deltaT, label) {
+          for (let i = 0; i < half; i++) {
+            const r = (i / half) * 5;
+            const t = (1.75 * i / half) * 2 * Math.PI + deltaT;
+            const x = clamp(r * Math.sin(t) + (Math.random() * 2 - 1) * noise * 1.4, -5.8, 5.8);
+            const y = clamp(r * Math.cos(t) + (Math.random() * 2 - 1) * noise * 1.4, -5.8, 5.8);
+            pts.push({ x, y, label });
+          }
+        }
+        arm(0, 1);
+        arm(Math.PI, -1);
+        return pts;
+      }
+
+      function genPlane(n, noise) {
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const x = (Math.random() * 2 - 1) * 5.5;
+          const y = (Math.random() * 2 - 1) * 5.5;
+          const clean = (x + y) / 11;
+          const label = clamp(clean + (Math.random() * 2 - 1) * noise * 0.9, -1, 1);
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function genMultiGauss(n, noise) {
+        const centers = [
+          { x: -2.4, y:  2.4, s:  1 },
+          { x:  2.4, y: -2.4, s:  1 },
+          { x:  2.4, y:  2.4, s: -1 },
+          { x: -2.4, y: -2.4, s: -1 },
+        ];
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const x = (Math.random() * 2 - 1) * 5.5;
+          const y = (Math.random() * 2 - 1) * 5.5;
+          let v = 0;
+          for (const c of centers) {
+            const d2 = (x - c.x) ** 2 + (y - c.y) ** 2;
+            v += c.s * Math.exp(-d2 / 5.5);
+          }
+          const label = clamp(v + (Math.random() * 2 - 1) * noise * 0.8, -1, 1);
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function genWave(n, noise) {
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const x = (Math.random() * 2 - 1) * 5.5;
+          const y = (Math.random() * 2 - 1) * 5.5;
+          const clean = Math.sin(x * 0.65) * Math.cos(y * 0.65);
+          const label = clamp(clean + (Math.random() * 2 - 1) * noise * 0.8, -1, 1);
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function genRipple(n, noise) {
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const x = (Math.random() * 2 - 1) * 5.5;
+          const y = (Math.random() * 2 - 1) * 5.5;
+          const r = Math.hypot(x, y);
+          const clean = Math.cos(r * 0.95) * Math.exp(-r * 0.08);
+          const label = clamp(clean + (Math.random() * 2 - 1) * noise * 0.8, -1, 1);
+          pts.push({ x, y, label });
+        }
+        return pts;
+      }
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      /* ============================================================
+         3. Neural Network Engine (Forward, Backprop, L1/L2)
+      ============================================================ */
+      const ACTIVATIONS = {
+        tanh:    { fn: x => Math.tanh(x),             df: (z, a) => 1 - a * a },
+        relu:    { fn: x => (x > 0 ? x : 0),          df: (z, a) => (z > 0 ? 1 : 0) },
+        sigmoid: { fn: x => 1 / (1 + Math.exp(-clamp(x, -30, 30))), df: (z, a) => a * (1 - a) },
+        linear:  { fn: x => x,                        df: () => 1 },
+      };
+
+      class NeuralNetwork {
+        constructor(layerSizes, hiddenActivation, problemType) {
+          this.sizes = layerSizes.slice();
+          this.numLayers = layerSizes.length; // includes input (0) and output (L)
+          this.hiddenAct = hiddenActivation;
+          this.problemType = problemType;
+
+          this.weights = [null];
+          this.biases = [null];
+          this.gradW = [null];
+          this.gradB = [null];
+          this.z = [null];
+          this.a = [new Float64Array(layerSizes[0])];
+          this.delta = [null];
+
+          for (let l = 1; l < this.numLayers; l++) {
+            const fanIn = layerSizes[l - 1];
+            const fanOut = layerSizes[l];
+            const w = new Float64Array(fanOut * fanIn);
+            const b = new Float64Array(fanOut);
+
+            const isRelu = l < this.numLayers - 1 && hiddenActivation === "relu";
+            const scale = isRelu
+              ? Math.sqrt(2 / Math.max(1, fanIn))
+              : Math.sqrt(2 / (fanIn + fanOut));
+
+            for (let i = 0; i < w.length; i++) {
+              w[i] = randn() * scale;
+            }
+            for (let i = 0; i < b.length; i++) {
+              b[i] = isRelu ? 0.05 : 0;
+            }
+
+            this.weights.push(w);
+            this.biases.push(b);
+            this.gradW.push(new Float64Array(fanOut * fanIn));
+            this.gradB.push(new Float64Array(fanOut));
+            this.z.push(new Float64Array(fanOut));
+            this.a.push(new Float64Array(fanOut));
+            this.delta.push(new Float64Array(fanOut));
+          }
+        }
+
+        getOutputAct() {
+          return this.problemType === "classification" ? ACTIVATIONS.tanh : ACTIVATIONS.linear;
+        }
+
+        forward(inputs) {
+          const a0 = this.a[0];
+          for (let i = 0; i < inputs.length; i++) a0[i] = inputs[i];
+
+          const hidAct = ACTIVATIONS[this.hiddenAct];
+          const outAct = this.getOutputAct();
+          const last = this.numLayers - 1;
+
+          for (let l = 1; l <= last; l++) {
+            const act = l === last ? outAct : hidAct;
+            const prevA = this.a[l - 1];
+            const prevLen = prevA.length;
+            const curLen = this.sizes[l];
+            const w = this.weights[l];
+            const b = this.biases[l];
+            const zl = this.z[l];
+            const al = this.a[l];
+
+            for (let i = 0; i < curLen; i++) {
+              let sum = b[i];
+              const off = i * prevLen;
+              for (let j = 0; j < prevLen; j++) {
+                sum += w[off + j] * prevA[j];
+              }
+              zl[i] = sum;
+              al[i] = act.fn(sum);
+            }
+          }
+          return this.a[last][0];
+        }
+
+        backward(target) {
+          const last = this.numLayers - 1;
+          const hidAct = ACTIVATIONS[this.hiddenAct];
+          const outAct = this.getOutputAct();
+
+          // Output layer delta (quadratic loss 0.5 * (y_hat - y)^2)
+          const outVal = this.a[last][0];
+          this.delta[last][0] = (outVal - target) * outAct.df(this.z[last][0], outVal);
+
+          // Hidden layers delta
+          for (let l = last - 1; l >= 1; l--) {
+            const curLen = this.sizes[l];
+            const nextLen = this.sizes[l + 1];
+            const nextW = this.weights[l + 1];
+            const nextD = this.delta[l + 1];
+            const dl = this.delta[l];
+            const zl = this.z[l];
+            const al = this.a[l];
+
+            for (let i = 0; i < curLen; i++) {
+              let sum = 0;
+              for (let k = 0; k < nextLen; k++) {
+                sum += nextW[k * curLen + i] * nextD[k];
+              }
+              dl[i] = sum * hidAct.df(zl[i], al[i]);
+            }
+          }
+
+          // Accumulate gradients
+          for (let l = 1; l <= last; l++) {
+            const curLen = this.sizes[l];
+            const prevA = this.a[l - 1];
+            const prevLen = prevA.length;
+            const dl = this.delta[l];
+            const gW = this.gradW[l];
+            const gB = this.gradB[l];
+
+            for (let i = 0; i < curLen; i++) {
+              const d = dl[i];
+              gB[i] += d;
+              const off = i * prevLen;
+              for (let j = 0; j < prevLen; j++) {
+                gW[off + j] += d * prevA[j];
+              }
+            }
+          }
+        }
+
+        applyGradients(batchCount, lr, regType, regRate) {
+          const invB = 1 / Math.max(1, batchCount);
+          const last = this.numLayers - 1;
+
+          for (let l = 1; l <= last; l++) {
+            const w = this.weights[l];
+            const b = this.biases[l];
+            const gW = this.gradW[l];
+            const gB = this.gradB[l];
+
+            for (let i = 0; i < b.length; i++) {
+              const g = clamp(gB[i] * invB, -10, 10);
+              b[i] = clamp(b[i] - lr * g, -30, 30);
+              gB[i] = 0;
+            }
+
+            for (let i = 0; i < w.length; i++) {
+              const g = clamp(gW[i] * invB, -10, 10);
+              let nw = w[i] - lr * g;
+
+              if (regRate > 0) {
+                if (regType === "L2") {
+                  nw -= lr * regRate * nw;
+                } else if (regType === "L1") {
+                  const step = lr * regRate;
+                  if (Math.abs(nw) <= step) nw = 0;
+                  else nw -= Math.sign(nw) * step;
+                }
+              }
+
+              w[i] = clamp(nw, -30, 30);
+              gW[i] = 0;
+            }
+          }
+        }
+
+        computeLoss(dataset, activeFeatureFns) {
+          if (!dataset.length) return 0;
+          const inp = new Float64Array(activeFeatureFns.length);
+          let total = 0;
+          for (let p = 0; p < dataset.length; p++) {
+            const pt = dataset[p];
+            for (let f = 0; f < activeFeatureFns.length; f++) {
+              inp[f] = activeFeatureFns[f](pt.x, pt.y);
+            }
+            const out = this.forward(inp);
+            const diff = out - pt.label;
+            total += 0.5 * diff * diff;
+          }
+          return total / dataset.length;
+        }
+      }
+
+      /* ============================================================
+         4. Application State
+      ============================================================ */
+      const state = {
+        problemType: "classification",
+        datasetId: "circle",
+        trainRatio: 0.5,
+        noise: 0,
+        batchSize: 10,
+
+        lr: 0.03,
+        activation: "tanh",
+        regType: "none",
+        regRate: 0,
+        maxEpochs: 0,
+
+        activeFeatures: new Set(["x1", "x2"]),
+        hiddenLayers: [4, 2],
+
+        showTestData: true,
+        discretize: false,
+
+        epoch: 0,
+        isPlaying: false,
+        trainData: [],
+        testData: [],
+        lossHistory: [],
+
+        net: null,
+        hoveredNeuron: null, // { layer, index } or null
+      };
+
+      // Precomputed grid coordinates for fast evaluation
+      const gridCoords = [];
+      for (let gy = 0; gy < GRID_RES; gy++) {
+        const y = DOMAIN - (gy + 0.5) * (2 * DOMAIN / GRID_RES);
+        for (let gx = 0; gx < GRID_RES; gx++) {
+          const x = -DOMAIN + (gx + 0.5) * (2 * DOMAIN / GRID_RES);
+          gridCoords.push({ x, y });
+        }
+      }
+
+      // Offscreen buffer for main heatmap rendering
+      const heatOffscreen = document.createElement("canvas");
+      heatOffscreen.width = GRID_RES;
+      heatOffscreen.height = GRID_RES;
+      const heatOffCtx = heatOffscreen.getContext("2d");
+      const heatImgData = heatOffCtx.createImageData(GRID_RES, GRID_RES);
+
+      // Cached DOM references for network nodes & links
+      let neuronCanvases = []; // neuronCanvases[layer][idx] = { canvas, ctx, imgData }
+      let linkElements = [];   // { layer, dst, src, path, hit }
+      let nodeBoxes = [];      // nodeBoxes[layer][idx] = HTMLElement
+
+      /* ============================================================
+         5. DOM Element References
+      ============================================================ */
+      const el = {
+        btnReset: document.getElementById("btn-reset"),
+        btnPlay: document.getElementById("btn-play"),
+        btnStep: document.getElementById("btn-step"),
+        iconPlay: document.getElementById("icon-play"),
+        iconPause: document.getElementById("icon-pause"),
+        epochDisplay: document.getElementById("epoch-display"),
+
+        selMaxEpochs: document.getElementById("sel-max-epochs"),
+        selLR: document.getElementById("sel-lr"),
+        selActivation: document.getElementById("sel-activation"),
+        selReg: document.getElementById("sel-reg"),
+        selRegRate: document.getElementById("sel-reg-rate"),
+        selProblem: document.getElementById("sel-problem"),
+
+        datasetGrid: document.getElementById("dataset-grid"),
+        slRatio: document.getElementById("sl-ratio"),
+        slNoise: document.getElementById("sl-noise"),
+        slBatch: document.getElementById("sl-batch"),
+        valRatio: document.getElementById("val-ratio"),
+        valNoise: document.getElementById("val-noise"),
+        valBatch: document.getElementById("val-batch"),
+        btnRegen: document.getElementById("btn-regen"),
+
+        btnFeatMinus: document.getElementById("btn-feat-minus"),
+        btnFeatPlus: document.getElementById("btn-feat-plus"),
+        featCount: document.getElementById("feat-count"),
+        btnLayerMinus: document.getElementById("btn-layer-minus"),
+        btnLayerPlus: document.getElementById("btn-layer-plus"),
+        layerCount: document.getElementById("layer-count"),
+        networkStage: document.getElementById("network-stage"),
+        linksSvg: document.getElementById("links-svg"),
+
+        testLoss: document.getElementById("test-loss"),
+        trainLoss: document.getElementById("train-loss"),
+        lineTrain: document.getElementById("line-train"),
+        lineTest: document.getElementById("line-test"),
+        outputCanvas: document.getElementById("output-canvas"),
+        previewBadge: document.getElementById("preview-badge"),
+        chkTestData: document.getElementById("chk-test-data"),
+        chkDiscretize: document.getElementById("chk-discretize"),
+        wrapDiscretize: document.getElementById("wrap-discretize"),
+        tooltip: document.getElementById("tooltip"),
+      };
+
+      const outCtx = el.outputCanvas.getContext("2d");
+
+      /* ============================================================
+         6. Data Generation & Dataset Selector UI
+      ============================================================ */
+      function getActiveFeatureList() {
+        return FEATURES.filter(f => state.activeFeatures.has(f.id));
+      }
+
+      function generateData() {
+        const list = DATASETS[state.problemType];
+        const ds = list.find(d => d.id === state.datasetId) || list[0];
+        state.datasetId = ds.id;
+
+        const all = shuffle(ds.gen(320, state.noise / 100));
+        const splitIdx = Math.max(10, Math.round(all.length * state.trainRatio));
+        state.trainData = all.slice(0, splitIdx);
+        state.testData = all.slice(splitIdx);
+      }
+
+      function renderDatasetCards() {
+        const list = DATASETS[state.problemType];
+        el.datasetGrid.innerHTML = "";
+
+        list.forEach(ds => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "dataset-card" + (ds.id === state.datasetId ? " active" : "");
+
+          const cvs = document.createElement("canvas");
+          cvs.width = 56;
+          cvs.height = 56;
+          drawMiniDataset(cvs, ds.gen(90, 0));
+
+          const label = document.createElement("span");
+          label.textContent = ds.name;
+
+          card.appendChild(cvs);
+          card.appendChild(label);
+          card.addEventListener("click", () => {
+            if (state.datasetId === ds.id) return;
+            state.datasetId = ds.id;
+            renderDatasetCards();
+            generateData();
+            resetNetwork();
+          });
+
+          el.datasetGrid.appendChild(card);
+        });
+      }
+
+      function drawMiniDataset(canvas, pts) {
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, w, h);
+
+        for (const pt of pts) {
+          const px = ((pt.x + DOMAIN) / (2 * DOMAIN)) * w;
+          const py = ((DOMAIN - pt.y) / (2 * DOMAIN)) * h;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+          ctx.fillStyle = valueToCSS(pt.label);
+          ctx.fill();
+        }
+      }
+
+      /* ============================================================
+         7. Network Lifecycle & Architecture UI
+      ============================================================ */
+      function resetNetwork() {
+        const activeFeats = getActiveFeatureList();
+        const sizes = [activeFeats.length, ...state.hiddenLayers, 1];
+        state.net = new NeuralNetwork(sizes, state.activation, state.problemType);
+        state.epoch = 0;
+        state.lossHistory = [];
+        state.hoveredNeuron = null;
+        el.previewBadge.style.display = "none";
+
+        buildNetworkDOM();
+        recordMetrics();
+        renderAllVisuals();
+      }
+
+      function setPlaying(flag) {
+        state.isPlaying = flag;
+        el.btnPlay.classList.toggle("running", flag);
+        el.iconPlay.style.display = flag ? "none" : "block";
+        el.iconPause.style.display = flag ? "block" : "none";
+      }
+
+      function showTooltip(text, clientX, clientY) {
+        el.tooltip.textContent = text;
+        el.tooltip.style.left = (clientX + 12) + "px";
+        el.tooltip.style.top = (clientY - 28) + "px";
+        el.tooltip.classList.add("visible");
+      }
+
+      function hideTooltip() {
+        el.tooltip.classList.remove("visible");
+      }
+
+      function renderFeatureThumb(canvas, fn) {
+        const ctx = canvas.getContext("2d");
+        const size = canvas.width;
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+        let ptr = 0;
+        for (let gy = 0; gy < size; gy++) {
+          const y = DOMAIN - (gy + 0.5) * (2 * DOMAIN / size);
+          for (let gx = 0; gx < size; gx++) {
+            const x = -DOMAIN + (gx + 0.5) * (2 * DOMAIN / size);
+            const [r, g, b] = valueToRGB(fn(x, y));
+            data[ptr++] = r;
+            data[ptr++] = g;
+            data[ptr++] = b;
+            data[ptr++] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      function buildNetworkDOM() {
+        // Update toolbar counters
+        const activeFeats = getActiveFeatureList();
+        el.featCount.textContent = activeFeats.length;
+        el.btnFeatMinus.disabled = activeFeats.length <= 1;
+        el.btnFeatPlus.disabled = activeFeats.length >= FEATURES.length;
+
+        el.layerCount.textContent = state.hiddenLayers.length;
+        el.btnLayerMinus.disabled = state.hiddenLayers.length <= 0;
+        el.btnLayerPlus.disabled = state.hiddenLayers.length >= 6;
+
+        // Clear existing columns (preserve SVG)
+        Array.from(el.networkStage.children).forEach(ch => {
+          if (ch.id !== "links-svg") ch.remove();
+        });
+        el.linksSvg.innerHTML = "";
+
+        neuronCanvases = [];
+        nodeBoxes = [];
+        linkElements = [];
+
+        // Column 0: Features (shows all 7 features; only active ones connect to layer 1)
+        const featCol = document.createElement("div");
+        featCol.className = "net-column";
+        featCol.innerHTML = `<div class="col-header"><span class="col-sub">Features</span></div>`;
+        const featStack = document.createElement("div");
+        featStack.className = "nodes-stack";
+
+        const activeBoxes = [];
+        FEATURES.forEach(feat => {
+          const isActive = state.activeFeatures.has(feat.id);
+          const row = document.createElement("div");
+          row.className = "feature-node " + (isActive ? "active" : "inactive");
+          row.title = isActive ? `Click to remove ${feat.label}` : `Click to add ${feat.label}`;
+
+          const lbl = document.createElement("span");
+          lbl.className = "feature-label";
+          lbl.textContent = feat.label;
+
+          const box = document.createElement("div");
+          box.className = "node-box";
+          const cvs = document.createElement("canvas");
+          cvs.width = 36;
+          cvs.height = 36;
+          renderFeatureThumb(cvs, feat.fn);
+          box.appendChild(cvs);
+
+          row.appendChild(lbl);
+          row.appendChild(box);
+          row.addEventListener("click", () => toggleFeature(feat.id));
+
+          featStack.appendChild(row);
+          if (isActive) activeBoxes.push(box);
+        });
+        featCol.appendChild(featStack);
+        el.networkStage.appendChild(featCol);
+        nodeBoxes.push(activeBoxes);
+        neuronCanvases.push(null);
+
+        // Hidden Layer Columns
+        state.hiddenLayers.forEach((count, hIdx) => {
+          const layerNum = hIdx + 1;
+          const col = document.createElement("div");
+          col.className = "net-column";
+
+          const header = document.createElement("div");
+          header.className = "col-header";
+
+          const ctrl = document.createElement("div");
+          ctrl.className = "col-controls";
+
+          const btnMinus = document.createElement("button");
+          btnMinus.className = "mini-btn";
+          btnMinus.textContent = "−";
+          btnMinus.disabled = count <= 1;
+          btnMinus.title = "Remove neuron";
+          btnMinus.addEventListener("click", () => changeNeuronCount(hIdx, -1));
+
+          const btnPlus = document.createElement("button");
+          btnPlus.className = "mini-btn";
+          btnPlus.textContent = "+";
+          btnPlus.disabled = count >= 8;
+          btnPlus.title = "Add neuron";
+          btnPlus.addEventListener("click", () => changeNeuronCount(hIdx, 1));
+
+          ctrl.appendChild(btnMinus);
+          ctrl.appendChild(btnPlus);
+
+          const sub = document.createElement("span");
+          sub.className = "col-sub";
+          sub.textContent = `${count} ${count === 1 ? "neuron" : "neurons"}`;
+
+          header.appendChild(ctrl);
+          header.appendChild(sub);
+          col.appendChild(header);
+
+          const stack = document.createElement("div");
+          stack.className = "nodes-stack";
+
+          const layerBoxes = [];
+          const layerCvs = [];
+
+          for (let nIdx = 0; nIdx < count; nIdx++) {
+            const node = document.createElement("div");
+            node.className = "neuron-node";
+
+            const box = document.createElement("div");
+            box.className = "node-box";
+
+            const cvs = document.createElement("canvas");
+            cvs.width = GRID_RES;
+            cvs.height = GRID_RES;
+            const ctx = cvs.getContext("2d");
+            const imgData = ctx.createImageData(GRID_RES, GRID_RES);
+
+            box.appendChild(cvs);
+            node.appendChild(box);
+            stack.appendChild(node);
+
+            node.addEventListener("mouseenter", e => {
+              state.hoveredNeuron = { layer: layerNum, index: nIdx };
+              el.previewBadge.textContent = `Layer ${layerNum}, Neuron ${nIdx + 1}`;
+              el.previewBadge.style.display = "block";
+              const b = state.net.biases[layerNum][nIdx];
+              showTooltip(`L${layerNum}·N${nIdx + 1}  bias = ${b.toFixed(3)}`, e.clientX, e.clientY);
+              renderOutputHeatmap();
+            });
+            node.addEventListener("mousemove", e => {
+              const b = state.net.biases[layerNum][nIdx];
+              showTooltip(`L${layerNum}·N${nIdx + 1}  bias = ${b.toFixed(3)}`, e.clientX, e.clientY);
+            });
+            node.addEventListener("mouseleave", () => {
+              state.hoveredNeuron = null;
+              el.previewBadge.style.display = "none";
+              hideTooltip();
+              renderOutputHeatmap();
+            });
+
+            layerBoxes.push(box);
+            layerCvs.push({ canvas: cvs, ctx, imgData });
+          }
+
+          col.appendChild(stack);
+          el.networkStage.appendChild(col);
+          nodeBoxes.push(layerBoxes);
+          neuronCanvases.push(layerCvs);
+        });
+
+        // Final Output Anchor Column
+        const outCol = document.createElement("div");
+        outCol.className = "net-column";
+        outCol.style.minWidth = "26px";
+        outCol.innerHTML = `<div class="col-header"><span class="col-sub">Out</span></div>`;
+        const outStack = document.createElement("div");
+        outStack.className = "nodes-stack";
+        const anchor = document.createElement("div");
+        anchor.className = "output-anchor";
+        anchor.title = "Output neuron";
+        anchor.addEventListener("mouseenter", e => {
+          const last = state.net.numLayers - 1;
+          const b = state.net.biases[last][0];
+          showTooltip(`Output  bias = ${b.toFixed(3)}`, e.clientX, e.clientY);
+        });
+        anchor.addEventListener("mouseleave", hideTooltip);
+        outStack.appendChild(anchor);
+        outCol.appendChild(outStack);
+        el.networkStage.appendChild(outCol);
+        nodeBoxes.push([anchor]);
+        neuronCanvases.push(null);
+
+        // Create SVG Paths for Weights
+        const svgNS = "http://www.w3.org/2000/svg";
+        for (let l = 1; l < state.net.numLayers; l++) {
+          const srcCount = state.net.sizes[l - 1];
+          const dstCount = state.net.sizes[l];
+
+          for (let dst = 0; dst < dstCount; dst++) {
+            for (let src = 0; src < srcCount; src++) {
+              const path = document.createElementNS(svgNS, "path");
+              path.setAttribute("class", "link-path");
+
+              const hit = document.createElementNS(svgNS, "path");
+              hit.setAttribute("class", "link-hit");
+
+              hit.addEventListener("mouseenter", e => {
+                const w = state.net.weights[l][dst * srcCount + src];
+                path.style.opacity = "1";
+                showTooltip(`weight = ${w.toFixed(3)}`, e.clientX, e.clientY);
+              });
+              hit.addEventListener("mousemove", e => {
+                const w = state.net.weights[l][dst * srcCount + src];
+                showTooltip(`weight = ${w.toFixed(3)}`, e.clientX, e.clientY);
+              });
+              hit.addEventListener("mouseleave", () => {
+                path.style.opacity = "";
+                hideTooltip();
+              });
+
+              el.linksSvg.appendChild(path);
+              el.linksSvg.appendChild(hit);
+              linkElements.push({ layer: l, dst, src, srcCount, path, hit });
+            }
+          }
+        }
+
+        requestAnimationFrame(() => {
+          layoutLinks();
+          updateLinkStyles();
+        });
+      }
+
+      function layoutLinks() {
+        const stageRect = el.networkStage.getBoundingClientRect();
+        if (!stageRect.width || !stageRect.height) return;
+
+        for (const item of linkElements) {
+          const srcEl = nodeBoxes[item.layer - 1]?.[item.src];
+          const dstEl = nodeBoxes[item.layer]?.[item.dst];
+          if (!srcEl || !dstEl) continue;
+
+          const sr = srcEl.getBoundingClientRect();
+          const dr = dstEl.getBoundingClientRect();
+
+          const x1 = sr.right - stageRect.left;
+          const y1 = sr.top + sr.height / 2 - stageRect.top;
+          const x2 = dr.left - stageRect.left;
+          const y2 = dr.top + dr.height / 2 - stageRect.top;
+
+          const dx = Math.max(24, (x2 - x1) * 0.48);
+          const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)} ${y1.toFixed(1)}, ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+          item.path.setAttribute("d", d);
+          item.hit.setAttribute("d", d);
+        }
+      }
+
+      function updateLinkStyles() {
+        for (const item of linkElements) {
+          const w = state.net.weights[item.layer][item.dst * item.srcCount + item.src];
+          const absW = Math.abs(w);
+          const width = Math.min(5.5, 0.5 + absW * 1.45);
+          const alpha = absW < 0.005 ? 0.06 : Math.min(0.92, 0.14 + absW * 0.45);
+          const color = w >= 0 ? "#0877bd" : "#f59322";
+
+          item.path.setAttribute("stroke", color);
+          item.path.setAttribute("stroke-width", width.toFixed(2));
+          item.path.setAttribute("stroke-opacity", alpha.toFixed(2));
+        }
+      }
+
+      /* ============================================================
+         8. Architecture Mutators
+      ============================================================ */
+      function toggleFeature(featId) {
+        if (state.activeFeatures.has(featId)) {
+          if (state.activeFeatures.size <= 1) return;
+          state.activeFeatures.delete(featId);
+        } else {
+          state.activeFeatures.add(featId);
+        }
+        resetNetwork();
+      }
+
+      function changeFeatureCount(delta) {
+        if (delta > 0) {
+          const next = FEATURES.find(f => !state.activeFeatures.has(f.id));
+          if (next) state.activeFeatures.add(next.id);
+        } else if (delta < 0 && state.activeFeatures.size > 1) {
+          const activeIds = FEATURES.filter(f => state.activeFeatures.has(f.id)).map(f => f.id);
+          state.activeFeatures.delete(activeIds[activeIds.length - 1]);
+        }
+        resetNetwork();
+      }
+
+      function changeLayerCount(delta) {
+        if (delta > 0 && state.hiddenLayers.length < 6) {
+          state.hiddenLayers.push(2);
+          resetNetwork();
+        } else if (delta < 0 && state.hiddenLayers.length > 0) {
+          state.hiddenLayers.pop();
+          resetNetwork();
+        }
+      }
+
+      function changeNeuronCount(hIdx, delta) {
+        const next = state.hiddenLayers[hIdx] + delta;
+        if (next < 1 || next > 8) return;
+        state.hiddenLayers[hIdx] = next;
+        resetNetwork();
+      }
+
+      /* ============================================================
+         9. Training Step & Metrics
+      ============================================================ */
+      function trainOneEpoch() {
+        const activeFns = getActiveFeatureList().map(f => f.fn);
+        const inp = new Float64Array(activeFns.length);
+        const data = state.trainData;
+        const n = data.length;
+        const order = Array.from({ length: n }, (_, i) => i);
+        shuffle(order);
+
+        let batchCount = 0;
+        for (let idx = 0; idx < n; idx++) {
+          const pt = data[order[idx]];
+          for (let f = 0; f < activeFns.length; f++) {
+            inp[f] = activeFns[f](pt.x, pt.y);
+          }
+          state.net.forward(inp);
+          state.net.backward(pt.label);
+          batchCount++;
+
+          if (batchCount === state.batchSize || idx === n - 1) {
+            state.net.applyGradients(batchCount, state.lr, state.regType, state.regRate);
+            batchCount = 0;
+          }
+        }
+
+        state.epoch++;
+        recordMetrics();
+
+        if (state.maxEpochs > 0 && state.epoch >= state.maxEpochs) {
+          setPlaying(false);
+        }
+      }
+
+      function recordMetrics() {
+        const activeFns = getActiveFeatureList().map(f => f.fn);
+        const trLoss = state.net.computeLoss(state.trainData, activeFns);
+        const teLoss = state.net.computeLoss(state.testData, activeFns);
+
+        el.epochDisplay.textContent = String(state.epoch).padStart(6, "0").replace(/(\d{3})(\d{3})/, "$1,$2");
+        el.trainLoss.textContent = Number.isFinite(trLoss) ? trLoss.toFixed(3) : "NaN";
+        el.testLoss.textContent = Number.isFinite(teLoss) ? teLoss.toFixed(3) : "NaN";
+
+        if (Number.isFinite(trLoss) && Number.isFinite(teLoss)) {
+          state.lossHistory.push({ train: trLoss, test: teLoss });
+          if (state.lossHistory.length > 400) {
+            // Downsample gracefully while keeping recent history crisp
+            state.lossHistory = state.lossHistory.filter((_, i) => i % 2 === 0 || i > state.lossHistory.length - 50);
+          }
+          renderLossChart();
+        }
+      }
+
+      function renderLossChart() {
+        const hist = state.lossHistory;
+        if (hist.length < 2) {
+          el.lineTrain.setAttribute("points", "");
+          el.lineTest.setAttribute("points", "");
+          return;
+        }
+        const W = 260, H = 48;
+        let maxV = 0.05;
+        for (const h of hist) {
+          if (h.train > maxV) maxV = h.train;
+          if (h.test > maxV) maxV = h.test;
+        }
+        maxV = Math.min(maxV, 4);
+
+        const trPts = [];
+        const tePts = [];
+        const step = W / (hist.length - 1);
+
+        for (let i = 0; i < hist.length; i++) {
+          const x = (i * step).toFixed(1);
+          const yTr = (H - (Math.min(hist[i].train, maxV) / maxV) * (H - 4) - 2).toFixed(1);
+          const yTe = (H - (Math.min(hist[i].test, maxV) / maxV) * (H - 4) - 2).toFixed(1);
+          trPts.push(`${x},${yTr}`);
+          tePts.push(`${x},${yTe}`);
+        }
+        el.lineTrain.setAttribute("points", trPts.join(" "));
+        el.lineTest.setAttribute("points", tePts.join(" "));
+      }
+
+      /* ============================================================
+         10. Heatmaps & Canvas Rendering
+      ============================================================ */
+      function renderAllVisuals() {
+        evaluateGridAndRenderHeatmaps();
+        updateLinkStyles();
+      }
+
+      function evaluateGridAndRenderHeatmaps() {
+        const activeFns = getActiveFeatureList().map(f => f.fn);
+        const inp = new Float64Array(activeFns.length);
+        const net = state.net;
+        const lastLayer = net.numLayers - 1;
+        const hover = state.hoveredNeuron;
+        const discretize = state.discretize && state.problemType === "classification" && !hover;
+
+        const outPixels = heatImgData.data;
+
+        for (let idx = 0; idx < gridCoords.length; idx++) {
+          const { x, y } = gridCoords[idx];
+          for (let f = 0; f < activeFns.length; f++) {
+            inp[f] = activeFns[f](x, y);
+          }
+
+          const outputVal = net.forward(inp);
+          const pOff = idx * 4;
+
+          // Fill each hidden neuron thumbnail
+          for (let l = 1; l < lastLayer; l++) {
+            const cvsList = neuronCanvases[l];
+            const al = net.a[l];
+            for (let n = 0; n < cvsList.length; n++) {
+              const v = al[n];
+              const [r, g, b] = valueToRGB(v);
+              const d = cvsList[n].imgData.data;
+              d[pOff]     = r;
+              d[pOff + 1] = g;
+              d[pOff + 2] = b;
+              d[pOff + 3] = 255;
+            }
+          }
+
+          // Fill main output heatmap (or hovered neuron preview)
+          let mainVal = hover ? net.a[hover.layer][hover.index] : outputVal;
+          if (discretize) mainVal = mainVal >= 0 ? 0.78 : -0.78;
+          const [mr, mg, mb] = valueToRGB(mainVal);
+          outPixels[pOff]     = mr;
+          outPixels[pOff + 1] = mg;
+          outPixels[pOff + 2] = mb;
+          outPixels[pOff + 3] = 255;
+        }
+
+        // Flush hidden neuron canvases
+        for (let l = 1; l < lastLayer; l++) {
+          for (const item of neuronCanvases[l]) {
+            item.ctx.putImageData(item.imgData, 0, 0);
+          }
+        }
+
+        drawMainCanvasFromBuffer();
+      }
+
+      function renderOutputHeatmap() {
+        // Quick re-render when toggling hover/discretize/showTestData while paused
+        evaluateGridAndRenderHeatmaps();
+      }
+
+      function drawMainCanvasFromBuffer() {
+        const w = el.outputCanvas.width;
+        const h = el.outputCanvas.height;
+
+        heatOffCtx.putImageData(heatImgData, 0, 0);
+        outCtx.imageSmoothingEnabled = true;
+        outCtx.clearRect(0, 0, w, h);
+        outCtx.drawImage(heatOffscreen, 0, 0, w, h);
+
+        // Subtle axes crosshair
+        outCtx.strokeStyle = "rgba(24, 32, 44, 0.12)";
+        outCtx.lineWidth = 1;
+        outCtx.beginPath();
+        outCtx.moveTo(w / 2, 0); outCtx.lineTo(w / 2, h);
+        outCtx.moveTo(0, h / 2); outCtx.lineTo(w, h / 2);
+        outCtx.stroke();
+
+        // Draw training points
+        drawPoints(state.trainData, false);
+        if (state.showTestData) {
+          drawPoints(state.testData, true);
+        }
+      }
+
+      function drawPoints(pts, isTest) {
+        const w = el.outputCanvas.width;
+        const h = el.outputCanvas.height;
+        const r = isTest ? 3.8 : 4.2;
+
+        for (const pt of pts) {
+          const px = ((pt.x + DOMAIN) / (2 * DOMAIN)) * w;
+          const py = ((DOMAIN - pt.y) / (2 * DOMAIN)) * h;
+          outCtx.beginPath();
+          outCtx.arc(px, py, r, 0, Math.PI * 2);
+          outCtx.fillStyle = valueToCSS(pt.label);
+          outCtx.fill();
+          outCtx.lineWidth = isTest ? 1.4 : 1.3;
+          outCtx.strokeStyle = isTest ? "#18202c" : "#ffffff";
+          outCtx.stroke();
+        }
+      }
+
+      /* ============================================================
+         11. Animation Loop
+      ============================================================ */
+      function loop() {
+        if (state.isPlaying) {
+          trainOneEpoch();
+          renderAllVisuals();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      /* ============================================================
+         12. Event Listeners
+      ============================================================ */
+      el.btnPlay.addEventListener("click", () => {
+        if (!state.isPlaying && state.maxEpochs > 0 && state.epoch >= state.maxEpochs) {
+          resetNetwork();
+        }
+        setPlaying(!state.isPlaying);
+      });
+
+      el.btnStep.addEventListener("click", () => {
+        setPlaying(false);
+        trainOneEpoch();
+        renderAllVisuals();
+      });
+
+      el.btnReset.addEventListener("click", () => {
+        setPlaying(false);
+        resetNetwork();
+      });
+
+      el.selMaxEpochs.addEventListener("change", e => {
+        state.maxEpochs = Number(e.target.value);
+      });
+
+      el.selLR.addEventListener("change", e => {
+        state.lr = Number(e.target.value);
+      });
+
+      el.selActivation.addEventListener("change", e => {
+        state.activation = e.target.value;
+        resetNetwork();
+      });
+
+      el.selReg.addEventListener("change", e => {
+        state.regType = e.target.value;
+        if (state.regType !== "none" && state.regRate === 0) {
+          state.regRate = 0.003;
+          el.selRegRate.value = "0.003";
+        }
+      });
+
+      el.selRegRate.addEventListener("change", e => {
+        state.regRate = Number(e.target.value);
+      });
+
+      el.selProblem.addEventListener("change", e => {
+        setPlaying(false);
+        state.problemType = e.target.value;
+        state.datasetId = DATASETS[state.problemType][0].id;
+        el.wrapDiscretize.style.display = state.problemType === "classification" ? "flex" : "none";
+        renderDatasetCards();
+        generateData();
+        resetNetwork();
+      });
+
+      el.slRatio.addEventListener("input", e => {
+        state.trainRatio = Number(e.target.value) / 100;
+        el.valRatio.textContent = `${e.target.value}%`;
+        generateData();
+        resetNetwork();
+      });
+
+      el.slNoise.addEventListener("input", e => {
+        state.noise = Number(e.target.value);
+        el.valNoise.textContent = e.target.value;
+        generateData();
+        resetNetwork();
+      });
+
+      el.slBatch.addEventListener("input", e => {
+        state.batchSize = Number(e.target.value);
+        el.valBatch.textContent = e.target.value;
+      });
+
+      el.btnRegen.addEventListener("click", () => {
+        generateData();
+        resetNetwork();
+      });
+
+      el.btnFeatMinus.addEventListener("click", () => changeFeatureCount(-1));
+      el.btnFeatPlus.addEventListener("click", () => changeFeatureCount(1));
+      el.btnLayerMinus.addEventListener("click", () => changeLayerCount(-1));
+      el.btnLayerPlus.addEventListener("click", () => changeLayerCount(1));
+
+      el.chkTestData.addEventListener("change", e => {
+        state.showTestData = e.target.checked;
+        drawMainCanvasFromBuffer();
+      });
+
+      el.chkDiscretize.addEventListener("change", e => {
+        state.discretize = e.target.checked;
+        renderOutputHeatmap();
+      });
+
+      const resizeObserver = new ResizeObserver(() => layoutLinks());
+      resizeObserver.observe(el.networkStage);
+      window.addEventListener("resize", layoutLinks);
+
+      /* ============================================================
+         13. Initialization
+      ============================================================ */
+      renderDatasetCards();
+      generateData();
+      resetNetwork();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
